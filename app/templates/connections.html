@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Connections{% endblock %}
+{% block content %}
+<div class="row">
+  <div><h1>Connections</h1><p class="sub">eBay and AliExpress API access.</p></div>
+  <div class="spacer"></div>
+  <form method="post" action="/connections/test"><button>Test connections</button></form>
+</div>
+<div class="grid">
+  <div class="card">
+    <h2 style="margin-top:0">eBay</h2>
+    <div class="kv">
+      <div>Environment</div><div>{{ cfg.ebay_env }}</div>
+      <div>App keys</div><div>{% if cfg.mock_apis %}<span class="badge b-info">mock</span>
+        {% elif key_problems %}<span class="badge b-bad">problem</span>
+        {% else %}<span class="badge b-ok">look right</span>{% endif %}</div>
+      <div>Connected</div><div>{% if ebay_tok %}<span class="badge b-ok">yes</span> <span class="small muted">token valid until {{ ebay_tok.refresh_expires_at|local }}</span>
+        {% elif cfg.ebay_refresh_token %}<span class="badge b-ok">yes</span> <span class="small muted">(token from .env)</span>
+        {% else %}<span class="badge b-bad">no</span>{% endif %}</div>
+      <div>RuName</div><div>{% if cfg.ebay_runame %}<code>{{ cfg.ebay_runame }}</code>{% else %}<span class="badge b-bad">missing</span> <span class="small muted">set EBAY_RUNAME in .env</span>{% endif %}</div>
+    </div>
+    {% if key_problems %}<div class="flash bad" style="margin-top:12px">{% for p in key_problems %}<div>• {{ p }}</div>{% endfor %}</div>{% endif %}
+    <p class="small muted">In developer.ebay.com → User Tokens → your RuName → set <b>Your auth accepted URL</b> to:<br>
+      <code>{{ cfg.ebay_callback_url }}</code></p>
+    <div class="row">
+      <a class="btn primary" href="/connections/ebay/authorize">{{ 'Reconnect' if ebay_tok else 'Connect' }} eBay</a>
+      <form method="post" action="/connections/ebay/check-keys"><button>Check keys with eBay</button></form>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">eBay account deletion notifications</h2>
+    <p class="small muted">Required for production keysets. Enter these two values under developer.ebay.com →
+      Alerts &amp; Notifications → Marketplace account deletion.</p>
+    <div class="kv">
+      <div>Endpoint URL</div><div><code>{{ cfg.ebay_deletion_endpoint }}</code></div>
+      <div>Verification token</div><div>{% if token_ok %}<span class="badge b-ok">set</span> <span class="small muted">(value in .env)</span>{% else %}<span class="badge b-bad">missing or invalid</span> <span class="small muted">32–80 chars: letters, digits, _ and -</span>{% endif %}</div>
+      <div>HTTPS</div><div>{% if cfg.ebay_deletion_endpoint.startswith('https://') %}<span class="badge b-ok">yes</span>{% else %}<span class="badge b-bad">no — eBay requires a public https URL</span>{% endif %}</div>
+      <div>Signature check</div><div>{{ 'on' if cfg.ebay_verify_signatures else 'OFF' }}</div>
+      <div>Notices received</div><div>{{ deletion_count }}{% if last_deletion %} · last {{ last_deletion|local }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">AliExpress</h2>
+    <div class="kv">
+      <div>App key</div><div>{% if cfg.mock_apis %}<span class="badge b-info">mock</span>{% elif cfg.ali_configured %}<span class="badge b-ok">configured</span>{% else %}<span class="badge b-bad">missing</span>{% endif %}</div>
+      <div>Authorized</div><div>{% if tok %}<span class="badge b-ok">yes</span> {{ tok.account or '' }}{% else %}<span class="badge b-bad">no</span>{% endif %}</div>
+      {% if tok %}<div>Token expires</div><div>{{ tok.access_expires_at|local }} <span class="small muted">(auto-refreshed)</span></div>
+      <div>Refresh expires</div><div>{{ tok.refresh_expires_at|local }}</div>{% endif %}
+    </div>
+    <p class="small muted">Register this callback URL in your AliExpress Open Platform app:<br><code>{{ callback }}</code></p>
+    <a class="btn primary" href="/connections/aliexpress/authorize">{{ 'Re-authorize' if tok else 'Authorize' }} AliExpress</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<p class="sub">Runtime settings for each module. Credentials live in the <code>.env</code> file, not here.</p>
+<form method="post" action="/settings">
+{% for name, items in sections %}
+  <div class="card">
+    <h2 style="margin-top:0">{{ name }}</h2>
+    <div class="form-grid">
+    {% for d, val in items %}
+      <label for="{{ d.key }}">{{ d.label }}</label>
+      <div>
+        {% if d.type == 'bool' %}
+          <input type="checkbox" id="{{ d.key }}" name="{{ d.key }}" {{ 'checked' if val }}>
+        {% elif d.type == 'choice' %}
+          <select id="{{ d.key }}" name="{{ d.key }}">{% for c in d.choices %}<option {{ 'selected' if c == val }}>{{ c }}</option>{% endfor %}</select>
+        {% else %}
+          <input id="{{ d.key }}" name="{{ d.key }}" value="{{ val }}" type="{{ 'number' if d.type in ('int','float') else 'text' }}" {% if d.type == 'float' %}step="any"{% endif %}{% if d.min is not none %} min="{{ d.min }}"{% endif %}>
+        {% endif %}
+        {% if d.help %}<div class="help">{{ d.help }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+  </div>
+{% endfor %}
+<button class="primary">Save settings</button>
+</form>
+{% endblock %}

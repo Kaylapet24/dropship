@@ -1,0 +1,44 @@
+# Render Blueprint: one web service + one Postgres database.
+# Render dashboard -> New -> Blueprint -> pick this repo. You'll be asked for every "sync: false" value.
+services:
+  - type: web
+    name: dropship
+    runtime: python
+    plan: free                 # free spins down after 15 min idle; point an uptime pinger at /health
+    buildCommand: pip install -r requirements.txt
+    # Exactly one process: the scheduler must never run twice.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dropship-db
+          property: connectionString
+      - key: DRY_RUN
+        value: "true"          # switch to false in the dashboard when you go live
+      - key: MOCK_APIS
+        value: "false"
+      - key: TIMEZONE
+        value: America/Chicago
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: EBAY_CLIENT_ID          # App ID (Production)
+        sync: false
+      - key: EBAY_CLIENT_SECRET      # Cert ID (Production), NOT the Dev ID
+        sync: false
+      - key: EBAY_RUNAME
+        sync: false
+      - key: EBAY_DELETION_VERIFICATION_TOKEN   # 32-80 chars: letters, digits, _ and -
+        sync: false
+      - key: ALI_APP_KEY
+        sync: false
+      - key: ALI_APP_SECRET
+        sync: false
+
+databases:
+  - name: dropship-db
+    plan: free                 # free Postgres expires after 30 days; upgrade it to keep your data

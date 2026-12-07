@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Activity{% endblock %}
+{% block content %}
+<h1>Activity</h1>
+<p class="sub">Everything the system did, newest first.</p>
+<div class="tabs">
+  <a href="/activity" class="{{ 'on' if not module and not level }}">All</a>
+  <a href="/activity?level=error" class="{{ 'on' if level == 'error' }}">Errors</a>
+  <a href="/activity?level=warn" class="{{ 'on' if level == 'warn' }}">Warnings</a>
+  {% for m in nav_modules %}<a href="/activity?module={{ m.slug }}" class="{{ 'on' if module == m.slug }}">{{ m.name }}</a>{% endfor %}
+</div>
+<div class="tablewrap"><table>
+  <tr><th>Time</th><th>Module</th><th>Message</th></tr>
+  {% for e in rows %}
+  <tr><td class="small" style="white-space:nowrap">{{ e.ts|local }}</td>
+      <td><span class="badge {{ 'b-bad' if e.level == 'error' else 'b-warn' if e.level == 'warn' else '' }}">{{ e.module }}</span></td>
+      <td>{% if e.ref and e.module == 'orders' %}<a class="mono small" href="/orders/{{ e.ref }}">{{ e.ref }}</a> {% endif %}{{ e.message }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">No activity.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

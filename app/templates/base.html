@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Dropship Control{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">Dropship<span>Control</span></a>
+  <nav>
+    <a href="/" class="{{ 'on' if request.url.path == '/' }}">Dashboard</a>
+    {% for m in nav_modules %}
+      <a href="{{ m.url_prefix }}" class="{{ 'on' if request.url.path.startswith(m.url_prefix) }}">{{ m.name }}</a>
+    {% endfor %}
+    <a href="/activity" class="{{ 'on' if request.url.path.startswith('/activity') }}">Activity</a>
+    <a href="/connections" class="{{ 'on' if request.url.path.startswith('/connections') }}">Connections</a>
+    <a href="/settings" class="{{ 'on' if request.url.path.startswith('/settings') }}">Settings</a>
+  </nav>
+</header>
+{% if cfg.mock_apis %}<div class="banner info">MOCK MODE — using fake eBay/AliExpress data. Nothing real is read or written.</div>
+{% elif cfg.dry_run %}<div class="banner warn">DRY RUN — real orders are read, but no AliExpress orders are placed and no tracking is sent to eBay. Set <code>DRY_RUN=false</code> to go live.</div>{% endif %}
+{% if cfg.admin_password in ('change-me', 'change-me-to-something-long') %}<div class="banner bad">You are using the default admin password. Set <code>ADMIN_PASSWORD</code> in .env before exposing this server.</div>{% endif %}
+<main>
+  {% if request.query_params.get('msg') %}<div class="flash ok">{{ request.query_params.get('msg') }}</div>{% endif %}
+  {% if request.query_params.get('err') %}<div class="flash bad">{{ request.query_params.get('err') }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

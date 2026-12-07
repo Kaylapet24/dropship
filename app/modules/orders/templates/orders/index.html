@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<div class="row">
+  <div>
+    <h1>Orders</h1>
+    <p class="sub">eBay orders pulled automatically. Lines with an AENWD Custom SKU, an active AliExpress link, and at least {{ hold|round(1)|string|replace('.0','') }}h since purchase become <b>Ready to order</b>.</p>
+  </div>
+  <div class="spacer"></div>
+  <div class="row" style="flex-wrap:nowrap">
+  <form method="post" action="/orders/mode" class="mode" title="Fulfillment mode">
+    <button name="mode" value="manual" class="{{ 'on' if mode == 'manual' }}">Manual</button>
+    <button name="mode" value="auto" class="{{ 'on' if mode == 'auto' }}"
+      {% if mode != 'auto' %}onclick="return confirm('Switch to AUTO? Ready lines will be ordered on AliExpress automatically by the sync job.')"{% endif %}>Auto</button>
+  </form>
+  <form method="post" action="/orders/sync"><button>Sync now</button></form>
+  </div>
+</div>
+{% if sync_job %}<p class="small muted" style="margin-top:-6px">Last sync: {% if sync_job.last_run %}{{ sync_job.last_run|local }} — {{ sync_job.last_result }}{% else %}not run since server start{% endif %} · Next: {{ sync_job.next_run|local }}</p>{% endif %}
+
+<div class="row">
+  <div class="tabs">
+    <a href="/orders" class="{{ 'on' if not status }}">All<span class="n">{{ counts.values()|sum }}</span></a>
+    {% for s in S.TABS %}{% if counts.get(s) or s in ('ready','holding','placed') %}
+      <a href="/orders?status={{ s }}" class="{{ 'on' if status == s }}">{{ S.LABELS[s][0] }}<span class="n">{{ counts.get(s, 0) }}</span></a>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="spacer"></div>
+  <form method="get">{% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Order #, SKU, buyer, Ali order #, tracking"></form>
+</div>
+
+<div class="tablewrap">
+<table>
+  <tr><th>eBay order</th><th>Item</th><th>Custom SKU</th><th>Status</th><th>AliExpress order</th><th>Actions</th></tr>
+  {% for ln in lines %}{% set o = ln.order %}
+  <tr>
+    <td><a class="mono" href="/orders/{{ o.ebay_order_id }}">{{ o.ebay_order_id }}</a>
+        <div class="small muted">{{ o.created_at_ebay|local }}<br>{{ o.buyer_username or '' }}</div></td>
+    <td>{{ (ln.title or '')[:60] }}<div class="small muted">Qty {{ ln.quantity }}</div></td>
+    <td class="mono">{{ ln.sku or '—' }}</td>
+    <td><span class="badge {{ S.LABELS[ln.status][1] }}">{{ S.LABELS[ln.status][0] }}</span>
+        {% if ln.status == 'holding' %}<div class="small muted">until {{ ln.eligible_at|local }}</div>
+        {% elif ln.status_reason %}<div class="small muted">{{ ln.status_reason[:120] }}</div>{% endif %}</td>
+    <td>{% if ln.ali_order_id %}<span class="mono">{{ ln.ali_order_id }}</span>
+          <div class="small muted">{{ ln.placed_by }} · {{ ln.placed_at|local }}{% if ln.ali_order_status %}<br>{{ ln.ali_order_status }}{% endif %}</div>
+        {% else %}<span class="muted">—</span>{% endif %}</td>
+    <td>{% include "orders/_line_actions.html" %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">No order lines{% if status or q %} match this filter{% else %} yet — click Sync now{% endif %}.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ m.custom_sku if m else 'New mapping' }} · AliExpress Map{% endblock %}
+{% block content %}
+<p class="small"><a href="/aliexpress-map">← AliExpress Map</a></p>
+<div class="row">
+  <h1>{% if m %}<span class="mono">{{ m.custom_sku }}</span> {% include "aliexpress_map/_status.html" %}{% else %}New mapping{% endif %}</h1>
+  <div class="spacer"></div>
+  {% if m %}
+    <form class="inline" method="post" action="/aliexpress-map/{{ m.id }}/check"><button>Check link now</button></form>
+    <form class="inline" method="post" action="/aliexpress-map/{{ m.id }}/pause"><button>{{ 'Resume' if m.status == 'paused' else 'Pause' }}</button></form>
+  {% endif %}
+</div>
+
+{% if m and m.status == 'needs_remap' %}
+<div class="flash bad"><b>This link needs a new AliExpress product.</b> {{ m.status_reason }}<br>
+Paste a replacement link below and save — orders waiting on this SKU will be fulfilled once the new link checks out.</div>
+{% endif %}
+
+<div class="card">
+<form method="post" action="/aliexpress-map/save">
+<div class="form-grid">
+  <label>eBay Custom SKU</label>
+  <div><input type="text" name="custom_sku" value="{{ sku }}" placeholder="AENWD12345" required {% if m %}readonly{% endif %}>
+       <div class="help">Must match the Custom label (SKU) on the eBay listing.</div></div>
+
+  <label>AliExpress link</label>
+  <div><input type="text" name="link" value="{{ m.product_url if m else '' }}" placeholder="https://www.aliexpress.com/item/1005001234567890.html" required>
+       <div class="help">Full product URL or just the product id.</div></div>
+
+  <label>Variant (sku_attr)</label>
+  <div><input type="text" name="sku_attr" value="{{ m.sku_attr or '' if m else '' }}" placeholder="14:193#Black;5:100014064">
+       <div class="help">Leave blank for single-variant products. This is the AliExpress <code>sku_attr</code> of the colour/size to order.</div></div>
+
+  <label>Variant note</label>
+  <div><input type="text" name="variant_label" value="{{ m.variant_label or '' if m else '' }}" placeholder="Black / Large"></div>
+
+  <label>Quantity multiplier</label>
+  <div><input type="number" name="quantity_multiplier" min="1" value="{{ m.quantity_multiplier if m else 1 }}">
+       <div class="help">AliExpress units to order per eBay unit sold (e.g. 2 for a "2-pack" listing).</div></div>
+
+  <label>Shipping method</label>
+  <div><input type="text" name="shipping_method" value="{{ m.shipping_method or '' if m else '' }}" placeholder="CAINIAO_STANDARD">
+       <div class="help">Optional AliExpress logistics service code. Blank uses the Orders default.</div></div>
+
+  <label>Notes</label>
+  <div><input type="text" name="notes" value="{{ m.notes or '' if m else '' }}"></div>
+
+  <span></span>
+  <div><button class="primary">Save &amp; check link</button></div>
+</div>
+</form>
+</div>
+
+{% if m %}
+<div class="grid">
+  <div class="card">
+    <h2 style="margin-top:0">Last check</h2>
+    <div class="kv">
+      <div>Checked</div><div>{{ m.last_checked_at|local }}</div>
+      <div>Last active</div><div>{{ m.last_active_at|local }}</div>
+      <div>Title</div><div>{{ m.title or '—' }}</div>
+      <div>Price</div><div>{{ m.last_price or '—' }}</div>
+      <div>Stock</div><div>{{ m.last_stock if m.last_stock is not none else '—' }}</div>
+      <div>Reason</div><div>{{ m.status_reason or '—' }}</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">History</h2>
+    {% for e in m.history[:15] %}
+      <div class="small"><span class="muted">{{ e.ts|local }}</span> · <b>{{ e.event }}</b> {{ e.detail or '' }}</div>
+    {% else %}<div class="muted small">No events yet.</div>{% endfor %}
+  </div>
+</div>
+<form method="post" action="/aliexpress-map/{{ m.id }}/delete" onsubmit="return confirm('Delete mapping {{ m.custom_sku }}?')">
+  <button class="danger">Delete mapping</button>
+</form>
+{% endif %}
+{% endblock %}

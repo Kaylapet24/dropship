@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ o.ebay_order_id }} · Orders{% endblock %}
+{% block content %}
+<p class="small"><a href="/orders">← Orders</a></p>
+<h1 class="mono">{{ o.ebay_order_id }}</h1>
+<p class="sub">Purchased {{ o.created_at_ebay|local }} by {{ o.buyer_username or 'unknown' }} · {{ o.total }} {{ o.currency }}</p>
+
+<div class="grid">
+  <div class="card">
+    <h2 style="margin-top:0">eBay status</h2>
+    <div class="kv">
+      <div>Payment</div><div>{{ o.payment_status }}</div>
+      <div>Fulfillment</div><div>{{ o.fulfillment_status }}</div>
+      <div>Cancel state</div><div>{{ o.cancel_state }}</div>
+      <div>Last synced</div><div>{{ o.updated_at|local }}</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">Ship to</h2>
+    {% set a = o.ship_to %}
+    <div>{{ a.full_name }}<br>{{ a.address1 }}{% if a.address2 %}<br>{{ a.address2 }}{% endif %}<br>
+      {{ a.city }}, {{ a.state }} {{ a.zip }}<br>{{ a.country }}{% if a.phone %}<br><span class="muted">{{ a.phone }}</span>{% endif %}</div>
+  </div>
+</div>
+
+<h2>Line items</h2>
+{% for ln in o.lines %}
+<div class="card">
+  <div class="row"><b>{{ ln.title }}</b><div class="spacer"></div>
+    <span class="badge {{ S.LABELS[ln.status][1] }}">{{ S.LABELS[ln.status][0] }}</span></div>
+  <div class="kv" style="margin-top:10px">
+    <div>Custom SKU</div><div class="mono">{{ ln.sku or '—' }}</div>
+    <div>Quantity</div><div>{{ ln.quantity }}{% if ln.ali_quantity and ln.ali_quantity != ln.quantity %} (AliExpress units: {{ ln.ali_quantity }}){% endif %}</div>
+    {% if ln.status_reason %}<div>Status detail</div><div>{{ ln.status_reason }}</div>{% endif %}
+    <div>Eligible to order</div><div>{{ ln.eligible_at|local }}</div>
+    {% if ln.ali_product_id %}<div>AliExpress product</div><div><a class="mono" target="_blank" rel="noopener" href="https://www.aliexpress.com/item/{{ ln.ali_product_id }}.html">{{ ln.ali_product_id }}</a> {{ ln.ali_sku_attr or '' }}</div>{% endif %}
+    <div>AliExpress order #</div><div class="mono">{{ ln.ali_order_id or '—' }}{% if ln.ali_order_status %} <span class="muted">({{ ln.ali_order_status }})</span>{% endif %}</div>
+    <div>Tracking</div><div>{{ ln.tracking_number or '—' }} {{ ln.tracking_carrier or '' }}{% if ln.tracking_uploaded_at %} <span class="muted">· uploaded {{ ln.tracking_uploaded_at|local }}</span>{% endif %}</div>
+    <div>eBay note</div><div>{{ {'pending':'"Ordering…" written', 'done':'"Ordered…" written', 'todo':'"Ordered…" not written yet'}.get(ln.ebay_note_state, '—') }}{% if ln.ebay_note_error %} <span style="color:var(--warn)">({{ ln.ebay_note_error }})</span>{% endif %}</div>
+    {% if ln.last_error %}<div>Last error</div><div style="color:var(--bad)">{{ ln.last_error }}</div>{% endif %}
+  </div>
+  <div style="margin-top:12px">{% include "orders/_line_actions.html" %}</div>
+</div>
+{% endfor %}
+
+<h2>History</h2>
+<div class="card">
+{% for e in log %}<div class="small"><span class="muted">{{ e.ts|local }}</span> · {{ e.message }}</div>
+{% else %}<div class="muted small">No activity yet.</div>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% set st = ln.status %}
+{% if st == 'ready' %}
+  <form class="inline" method="post" action="/orders/line/{{ ln.id }}/place"
+        onsubmit="return confirm('Place AliExpress order for {{ ln.sku }} ×{{ ln.quantity }}?')"><button class="primary">Place order</button></form>
+{% elif st == 'unmapped' %}
+  <a class="btn primary" href="/aliexpress-map/new?sku={{ ln.sku|upper }}">Map SKU</a>
+{% elif st == 'link_inactive' %}
+  <a class="btn primary" href="/aliexpress-map?q={{ ln.sku }}">Fix link</a>
+{% elif st == 'error' %}
+  {% if not ln.ali_order_id %}<form class="inline" method="post" action="/orders/line/{{ ln.id }}/retry"
+    {% if ln.ebay_note_state == 'pending' or 'UNKNOWN' in (ln.status_reason or '') %}onsubmit="return confirm('Only retry if you checked AliExpress and this was NOT ordered. Retry?')"{% endif %}><button>Retry</button></form>{% endif %}
+  <form class="inline trk" method="post" action="/orders/line/{{ ln.id }}/ali-order">
+    <input type="text" name="ali_order_id" placeholder="AliExpress order # (if placed by hand)" required><button>Save</button>
+  </form>
+{% elif st == 'placed' %}
+  <form class="inline" method="post" action="/orders/line/{{ ln.id }}/fetch-tracking"><button>Fetch tracking</button></form>
+  <form class="trk" method="post" action="/orders/line/{{ ln.id }}/tracking" style="margin-top:6px"
+        onsubmit="return confirm('Upload this tracking number to eBay? This marks the item shipped.')">
+    <input type="text" name="tracking_number" value="{{ ln.tracking_number or '' }}" placeholder="Tracking number" required>
+    <input type="text" name="carrier" value="{{ ln.tracking_carrier or default_carrier }}" placeholder="Carrier" required style="width:110px">
+    <button class="primary">Upload to eBay</button>
+  </form>
+{% elif st == 'shipped' %}
+  <span class="mono small">{{ ln.tracking_number }}</span> <span class="small muted">{{ ln.tracking_carrier }}</span>
+{% endif %}
+{% if st in ('ready','holding','unmapped','link_inactive','invalid_sku','awaiting_payment','cancel_requested','skipped') %}
+  <form class="trk" method="post" action="/orders/line/{{ ln.id }}/mark-ordered" style="margin-top:6px"
+        onsubmit="return confirm('Mark as ordered? It will NOT be ordered on AliExpress by this app, and the eBay note will say it was ordered.')">
+    <input type="text" name="reference" placeholder="Order # / reference (optional)">
+    <button>Mark as ordered</button>
+  </form>
+{% endif %}
+{% if ln.ebay_note_error and st in ('placed','shipped') %}<div class="small" style="color:var(--warn)">eBay note pending: {{ ln.ebay_note_error[:120] }}</div>{% endif %}
+{% if st in ('ready','holding','unmapped','link_inactive','invalid_sku','error','awaiting_payment','cancel_requested') %}
+  <form class="inline" method="post" action="/orders/line/{{ ln.id }}/skip"
+        onsubmit="return confirm('Skip this line? It will not be dropshipped by this system.')"><button class="small">Skip</button></form>
+{% elif st == 'skipped' and not ln.ali_order_id %}
+  <form class="inline" method="post" action="/orders/line/{{ ln.id }}/retry"><button class="small">Un-skip</button></form>
+{% endif %}

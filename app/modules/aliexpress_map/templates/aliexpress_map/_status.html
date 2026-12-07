@@ -1,0 +1,1 @@
+{% set cls = {'active':'b-ok','needs_remap':'b-bad','unchecked':'b-info','paused':''} %}{% set lbl = {'active':'Active','needs_remap':'Needs remap','unchecked':'Unchecked','paused':'Paused'} %}<span class="badge {{ cls.get(m.status, '') }}">{{ lbl.get(m.status, m.status) }}</span>

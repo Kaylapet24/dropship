@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+  <div><h1>Dashboard</h1><p class="sub">What needs you right now.</p></div>
+  <div class="spacer"></div>
+  <form method="post" action="/automation/toggle">
+    {% if automation %}<button onclick="return confirm('Pause ALL scheduled jobs?')">Pause automation</button>
+    {% else %}<span class="badge b-bad">Automation paused</span> <button class="primary">Resume automation</button>{% endif %}
+  </form>
+</div>
+
+<div class="grid">
+{% for c in cards %}
+  <div class="card">
+    <b>{{ c.title }}</b>
+    <div class="stats">
+      {% for label, value, link, tone in c.stats %}
+        <a class="stat {{ tone }}" href="{{ link or '#' }}"><div class="v">{{ value }}</div><div class="l">{{ label }}</div></a>
+      {% endfor %}
+    </div>
+  </div>
+{% endfor %}
+</div>
+
+<h2>Scheduled jobs</h2>
+<div class="tablewrap"><table>
+  <tr><th>Job</th><th>Last run</th><th>Result</th><th>Next run</th><th></th></tr>
+  {% for j in jobs %}
+  <tr>
+    <td>{{ j.name }}</td>
+    <td class="small">{{ j.last_run|local }}</td>
+    <td class="small">{% if j.running %}<span class="badge b-info">running</span>{% elif j.ok is false %}<span style="color:var(--bad)">{{ j.last_result }}</span>{% else %}{{ j.last_result or '—' }}{% endif %}</td>
+    <td class="small">{{ j.next_run|local }}</td>
+    <td><form method="post" action="/jobs/{{ j.id }}/run"><button>Run now</button></form></td>
+  </tr>
+  {% endfor %}
+</table></div>
+
+<h2>Recent activity <a class="small" href="/activity">all →</a></h2>
+<div class="card">
+{% for e in recent %}
+  <div class="small"><span class="muted">{{ e.ts|local }}</span> · <span class="badge {{ 'b-bad' if e.level == 'error' else 'b-warn' if e.level == 'warn' else '' }}">{{ e.module }}</span> {{ e.message }}</div>
+{% else %}<div class="muted small">Nothing yet.</div>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}AliExpress Map{% endblock %}
+{% block content %}
+<div class="row">
+  <div>
+    <h1>AliExpress Map</h1>
+    <p class="sub">Which AliExpress product fulfils each eBay Custom SKU. Links are re-checked automatically; dead or out-of-stock ones land in <b>Needs remap</b>.</p>
+  </div>
+  <div class="spacer"></div>
+  <a class="btn primary" href="/aliexpress-map/new">+ New mapping</a>
+</div>
+
+{% set labels = {'active':'Active','needs_remap':'Needs remap','unchecked':'Unchecked','paused':'Paused'} %}
+<div class="row">
+  <div class="tabs">
+    <a href="/aliexpress-map" class="{{ 'on' if not status }}">All<span class="n">{{ counts.values()|sum }}</span></a>
+    {% for s in statuses %}
+      <a href="/aliexpress-map?status={{ s }}" class="{{ 'on' if status == s }}">{{ labels[s] }}<span class="n">{{ counts.get(s, 0) }}</span></a>
+    {% endfor %}
+  </div>
+  <div class="spacer"></div>
+  <form method="get" class="row">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Search SKU, product id, title">
+  </form>
+</div>
+
+<div class="tablewrap">
+<table>
+  <tr><th>Custom SKU</th><th>AliExpress product</th><th>Variant</th><th>Qty×</th><th>Status</th><th>Last checked</th><th></th></tr>
+  {% for m in mappings %}
+  <tr>
+    <td class="mono"><a href="/aliexpress-map/{{ m.id }}">{{ m.custom_sku }}</a></td>
+    <td><a href="{{ m.product_url }}" target="_blank" rel="noopener" class="mono">{{ m.product_id }}</a>
+        {% if m.title %}<div class="small muted">{{ m.title[:70] }}</div>{% endif %}</td>
+    <td class="small">{{ m.variant_label or m.sku_attr or '—' }}</td>
+    <td>{{ m.quantity_multiplier }}</td>
+    <td>{% include "aliexpress_map/_status.html" %}
+        {% if m.status_reason %}<div class="small muted">{{ m.status_reason[:110] }}</div>{% endif %}</td>
+    <td class="small">{{ m.last_checked_at|local }}</td>
+    <td>{% if m.status == 'needs_remap' %}<a class="btn primary" href="/aliexpress-map/{{ m.id }}">Remap</a>
+        {% else %}<a class="btn" href="/aliexpress-map/{{ m.id }}">Edit</a>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="muted">No mappings{% if status or q %} match this filter{% endif %}.</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2 style="margin-top:0">Bulk import (CSV)</h2>
+    <p class="small muted">Columns: <code>custom_sku</code>, <code>aliexpress_link</code> (URL or product id), optional
+      <code>sku_attr</code>, <code>variant_label</code>, <code>quantity_multiplier</code>, <code>shipping_method</code>, <code>notes</code>.
+      Existing SKUs are updated.</p>
+    <form method="post" action="/aliexpress-map/import" enctype="multipart/form-data" class="row">
+      <input type="file" name="file" accept=".csv" required> <button class="primary">Import</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">Export</h2>
+    <p class="small muted">Download every mapping with its current status.</p>
+    <a class="btn" href="/aliexpress-map/export.csv">Download CSV</a>
+  </div>
+</div>
+{% endblock %}
