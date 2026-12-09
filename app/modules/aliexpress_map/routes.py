@@ -52,11 +52,12 @@ def edit_form(request: Request, mid: int, db: Session = Depends(get_db)):
 @router.post("/save")
 def save(custom_sku: str = Form(...), link: str = Form(...), sku_attr: str = Form(""),
          variant_label: str = Form(""), quantity_multiplier: int = Form(1), shipping_method: str = Form(""),
-         notes: str = Form(""), db: Session = Depends(get_db)):
+         notes: str = Form(""), agent_price: str = Form(""), db: Session = Depends(get_db)):
     try:
         m = service.upsert_mapping(db, custom_sku=custom_sku, link=link, sku_attr=sku_attr,
                                    variant_label=variant_label, quantity_multiplier=quantity_multiplier,
-                                   shipping_method=shipping_method, notes=notes or None)
+                                   shipping_method=shipping_method, notes=notes or None,
+                                   agent_price=agent_price)
     except ValueError as e:
         return redirect(f"{BASE}/new?sku={custom_sku}", str(e), error=True)
     res = service.check_mapping(db, m, get_ali(db))

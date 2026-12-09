@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Agents{% endblock %}
+{% block content %}
+<div class="row">
+  <div><h1>Agents</h1><p class="sub">Review agents' orders. Approving sends the tracking number to eBay and adds the order's price to the agent's ledger.</p></div>
+  <div class="spacer"></div>
+  <a class="btn" href="/agents/pool">Pool ({{ pool_count }})</a>
+  <a class="btn" href="/agents/people">People</a>
+  <a class="btn" href="/agents/ledger">Ledger</a>
+</div>
+
+<h2>Waiting for approval ({{ review|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>eBay order</th><th>Agent</th><th>AliExpress #</th><th>Tracking</th><th>Price</th><th>Actions</th></tr>
+  {% for a in review %}{% set ln = a.line %}
+  <tr>
+    <td><a class="mono" href="/orders/{{ ln.order.ebay_order_id }}">{{ ln.order.ebay_order_id }}</a>
+        <div class="small">{{ (ln.title or '')[:50] }}</div><div class="small muted">{{ ln.sku }} · qty {{ a.quantity }}</div></td>
+    <td>{{ a.agent.username }}{% if a.fix_requests %}<div class="small muted">{{ a.fix_requests }} fix request(s)</div>{% endif %}</td>
+    <td class="mono small">{{ a.ali_order_id }}<div class="muted">{{ a.ordered_at|local }}</div></td>
+    <td class="mono small">{{ a.tracking_number }}<div class="muted">{{ a.carrier }} · {{ a.submitted_at|local }}</div></td>
+    <td class="money">{{ a.price_cents|money }}</td>
+    <td>
+      {% if a.admin_alert %}<div class="small" style="color:var(--bad);margin-bottom:6px">{{ a.admin_alert }}</div>{% endif %}
+      <form class="inline" method="post" action="/agents/a/{{ a.id }}/approve"><button class="primary">Approve</button></form>
+      <form class="trk" method="post" action="/agents/a/{{ a.id }}/fix" style="margin-top:6px">
+        <input type="text" name="note" placeholder="What to fix (shown to agent)" style="width:200px"><button>Send back</button>
+      </form>
+      <form class="inline" method="post" action="/agents/a/{{ a.id }}/return" onsubmit="return confirm('Return to the pool? Only if this order was NOT actually bought, or another agent could buy it again.')">
+        <button class="small danger">Return to pool</button></form>
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="6" class="muted">Nothing waiting.</td></tr>{% endfor %}
+</table></div>
+
+<h2>In progress ({{ others|length }})</h2>
+<div class="tablewrap"><table>
+  <tr><th>eBay order</th><th>Agent</th><th>Status</th><th>Details</th><th></th></tr>
+  {% for a in others %}{% set ln = a.line %}
+  <tr>
+    <td><a class="mono" href="/orders/{{ ln.order.ebay_order_id }}">{{ ln.order.ebay_order_id }}</a>
+        <div class="small">{{ (ln.title or '')[:50] }}</div></td>
+    <td>{{ a.agent.username }}</td>
+    <td><span class="badge {{ A.LABELS[a.status][1] }}">{{ A.LABELS[a.status][0] }}</span>
+        {% if a.admin_alert %}<div class="small" style="color:var(--bad)">{{ a.admin_alert }}</div>{% endif %}</td>
+    <td class="small">{% if a.status == 'reserved' %}expires {{ a.expires_at|local }}
+        {% else %}AliExpress # <span class="mono">{{ a.ali_order_id }}</span>{% endif %}
+        {% if a.review_note %}<div class="muted">{{ a.review_note }}</div>{% endif %}</td>
+    <td><form method="post" action="/agents/a/{{ a.id }}/return" onsubmit="return confirm('Return to the pool?{% if a.ali_order_id %} The agent says they ordered it (#{{ a.ali_order_id }}): another agent could buy it again.{% endif %}')">
+        <input type="hidden" name="note" value=""><button class="small">Return to pool</button></form></td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No open reservations.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

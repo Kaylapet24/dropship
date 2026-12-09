@@ -19,6 +19,8 @@ def build_templates(modules) -> Jinja2Templates:
     loaders += [FileSystemLoader(str(m.templates_dir)) for m in modules if m.templates_dir]
     t.env.loader = ChoiceLoader(loaders)
     t.env.filters["local"] = fmt_local
+    t.env.filters["money"] = lambda cents: "—" if cents is None else f"${cents / 100:,.2f}"
+    t.env.filters["iso"] = lambda dt: dt.strftime("%Y-%m-%dT%H:%M:%SZ") if dt else ""
     t.env.globals["cfg"] = settings
     t.env.globals["nav_modules"] = modules
     return t

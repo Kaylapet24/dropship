@@ -42,6 +42,10 @@ Paste a replacement link below and save — orders waiting on this SKU will be f
   <div><input type="text" name="shipping_method" value="{{ m.shipping_method or '' if m else '' }}" placeholder="CAINIAO_STANDARD">
        <div class="help">Optional AliExpress logistics service code. Blank uses the Orders default.</div></div>
 
+  <label>Agent price</label>
+  <div><input type="text" name="agent_price" value="{{ '%.2f'|format(m.agent_price_cents / 100) if m and m.agent_price_cents is not none else '' }}" placeholder="e.g. 4.00">
+       <div class="help">Only for agent SKUs (AEWD…): the fixed amount an agent earns per order. Blank uses the Agents default.</div></div>
+
   <label>Notes</label>
   <div><input type="text" name="notes" value="{{ m.notes or '' if m else '' }}"></div>
 

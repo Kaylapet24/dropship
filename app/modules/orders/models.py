@@ -23,6 +23,8 @@ class LineStatus:
     LINK_INACTIVE = "link_inactive"
     HOLDING = "holding"
     READY = "ready"
+    AGENT_POOL = "agent_pool"            # AEWD line, checks passed: waiting for an agent to reserve it
+    AGENT_RESERVED = "agent_reserved"    # an agent holds it (12h timer) — managed by the Agents module
     PLACING = "placing"
     PLACED = "placed"
     SHIPPED = "shipped"
@@ -30,7 +32,7 @@ class LineStatus:
     CANCELLED = "cancelled"
     SKIPPED = "skipped"
 
-    LOCKED = {PLACING, PLACED, SHIPPED, ERROR, CANCELLED, SKIPPED}
+    LOCKED = {PLACING, PLACED, SHIPPED, ERROR, CANCELLED, SKIPPED, AGENT_RESERVED}
     LABELS = {
         NEW: ("New", ""), AWAITING_PAYMENT: ("Awaiting payment", "b-warn"),
         CANCEL_REQUESTED: ("Cancel requested", "b-warn"), INVALID_SKU: ("No AENWD SKU", "b-bad"),
@@ -38,8 +40,9 @@ class LineStatus:
         HOLDING: ("Holding", "b-info"), READY: ("Ready to order", "b-warn"), PLACING: ("Placing…", "b-info"),
         PLACED: ("Ordered on AliExpress", "b-ok"), SHIPPED: ("Tracking uploaded", "b-ok"),
         ERROR: ("Error", "b-bad"), CANCELLED: ("Cancelled", ""), SKIPPED: ("Skipped", ""),
+        AGENT_POOL: ("In agent pool", "b-info"), AGENT_RESERVED: ("Reserved by agent", "b-warn"),
     }
-    TABS = [READY, HOLDING, UNMAPPED, LINK_INACTIVE, INVALID_SKU, ERROR, PLACED, SHIPPED,
+    TABS = [READY, AGENT_POOL, AGENT_RESERVED, HOLDING, UNMAPPED, LINK_INACTIVE, INVALID_SKU, ERROR, PLACED, SHIPPED,
             AWAITING_PAYMENT, CANCEL_REQUESTED, CANCELLED, SKIPPED]
 
 

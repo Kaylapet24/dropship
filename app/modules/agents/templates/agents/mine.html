@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}My orders{% endblock %}
+{% block content %}
+<div class="row">
+  <div><h1>My orders</h1><p class="sub">Orders you hold, and your earnings.</p></div>
+  <div class="spacer"></div>
+  <a class="btn" href="/agents/pool">Order pool</a>
+</div>
+
+<div class="stats" style="max-width:720px;margin-bottom:18px">
+  <div class="stat"><div class="v">{{ s.get('unpaid', 0)|money }}</div><div class="l">Approved, not paid yet ({{ s.get('unpaid_n', 0) }})</div></div>
+  <div class="stat"><div class="v">{{ s.get('paid', 0)|money }}</div><div class="l">Paid to you</div></div>
+  <div class="stat"><div class="v">{{ s.get('approved', 0) }}</div><div class="l">Approved orders</div></div>
+</div>
+
+{% for a in active %}{% set ln = a.line %}
+<div class="card">
+  <div class="row">
+    <b>{{ ln.title }}</b>
+    <span class="badge {{ A.LABELS[a.status][1] }}">{{ A.LABELS[a.status][0] }}</span>
+    <div class="spacer"></div>
+    <span class="money">{{ a.price_cents|money }}</span>
+  </div>
+  {% if a.review_note %}<div class="flash bad" style="margin:10px 0 0">{{ a.review_note }}</div>{% endif %}
+
+  <div class="grid" style="margin-top:12px">
+    <div>
+      <div class="kv">
+        <div>AliExpress</div><div><a href="{{ a.product_url }}" target="_blank" rel="noopener noreferrer">Open listing ↗</a></div>
+        {% if a.variant %}<div>Variant</div><div><b>{{ a.variant }}</b></div>{% endif %}
+        <div>Quantity</div><div><b>{{ a.quantity }}</b></div>
+        {% if a.ali_order_id %}<div>AliExpress order #</div><div class="mono">{{ a.ali_order_id }}</div>{% endif %}
+        {% if a.tracking_number %}<div>Tracking</div><div class="mono">{{ a.tracking_number }} <span class="muted">{{ a.carrier }}</span></div>{% endif %}
+      </div>
+    </div>
+    {% if a.status == 'reserved' %}{% set to = ln.order.ship_to %}
+    <div>
+      <div class="small muted" style="margin-bottom:4px">Ship to (use exactly this address)</div>
+      <div class="addr">{{ to.full_name }}<br>{{ to.address1 }}{% if to.address2 %}<br>{{ to.address2 }}{% endif %}<br>
+        {{ to.city }}, {{ to.state }} {{ to.zip }}<br>{{ to.country }}{% if to.phone %}<br>Phone: {{ to.phone }}{% endif %}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div style="margin-top:12px">
+  {% if a.status == 'reserved' %}
+    <div class="row">
+      <span>Time left: <span class="countdown" data-expires="{{ a.expires_at|iso }}">…</span></span>
+      <form class="row" method="post" action="/agents/mine/{{ a.id }}/order">
+        <input type="text" name="ali_order_id" placeholder="AliExpress order number" inputmode="numeric" required style="width:230px">
+        <button class="primary">I ordered it</button>
+      </form>
+      <form method="post" action="/agents/mine/{{ a.id }}/release" onsubmit="return confirm('Give this order back to the pool? Only if you have NOT ordered it.')">
+        <button>Release</button>
+      </form>
+    </div>
+  {% elif a.status in ('ordered', 'needs_fix') %}
+    <form class="trk" method="post" action="/agents/mine/{{ a.id }}/tracking">
+      <input type="text" name="tracking_number" value="{{ a.tracking_number or '' }}" placeholder="Tracking number" required style="width:240px" class="trknum">
+      <select name="carrier" required style="width:150px" class="carrier">
+        <option value="">Choose carrier…</option>
+        {% for c in carriers %}<option {{ 'selected' if c == a.carrier }}>{{ c }}</option>{% endfor %}
+      </select>
+      <button class="primary">Submit tracking</button>
+    </form>
+  {% elif a.status == 'submitted' %}
+    <span class="small muted">Submitted {{ a.submitted_at|local }} — waiting for approval.</span>
+  {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="card muted">You don't hold any orders. <a href="/agents/pool">Find one in the pool</a>.</div>
+{% endfor %}
+
+<h2>History</h2>
+<div class="tablewrap"><table>
+  <tr><th>Item</th><th>Status</th><th>AliExpress #</th><th>Tracking</th><th>Price</th><th>Paid</th></tr>
+  {% for a in done %}
+  <tr><td>{{ (a.line.title or '')[:60] }}<div class="small muted">{{ a.reserved_at|local }}</div></td>
+      <td><span class="badge {{ A.LABELS[a.status][1] }}">{{ A.LABELS[a.status][0] }}</span>
+          {% if a.review_note and a.status != 'approved' %}<div class="small muted">{{ a.review_note }}</div>{% endif %}</td>
+      <td class="mono small">{{ a.ali_order_id or '—' }}</td>
+      <td class="mono small">{{ a.tracking_number or '—' }}</td>
+      <td>{{ a.price_cents|money if a.status == 'approved' else '—' }}</td>
+      <td class="small">{% if a.status == 'approved' %}{{ a.paid_at|local if a.paid_at else 'not yet' }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Nothing yet.</td></tr>{% endfor %}
+</table></div>
+
+<script>
+function tick(){document.querySelectorAll('.countdown').forEach(function(el){
+  var ms=new Date(el.dataset.expires)-new Date();
+  if(ms<=0){el.textContent='expired';el.classList.add('low');return;}
+  var h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);
+  el.textContent=h+'h '+String(m).padStart(2,'0')+'m '+String(s).padStart(2,'0')+'s';
+  el.classList.toggle('low',ms<3600000);});}
+tick();setInterval(tick,1000);
+// pre-select the carrier from the tracking number's format (agent can still change it)
+function guessCarrier(t){t=t.replace(/[\s-]/g,'').toUpperCase();
+  if(/^9[2-5]\d{18,24}$/.test(t))return 'USPS'; if(/^1Z/.test(t))return 'UPS'; if(/^YT/.test(t))return 'YunExpress';
+  if(/^(LP|CN|CAINIAO)/.test(t))return 'Cainiao'; if(/^(4PX|PX)/.test(t))return '4PX'; return '';}
+document.querySelectorAll('.trknum').forEach(function(inp){inp.addEventListener('input',function(){
+  var sel=inp.form.querySelector('.carrier'), g=guessCarrier(inp.value); if(g){sel.value=g;}});});
+</script>
+{% endblock %}

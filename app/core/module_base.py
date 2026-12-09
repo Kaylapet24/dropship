@@ -59,7 +59,9 @@ class Module:
     name: str
     url_prefix: str
     description: str = ""
-    router: APIRouter | None = None
+    router: APIRouter | None = None            # admin-only pages, mounted at url_prefix
+    agent_router: APIRouter | None = None      # pages any logged-in user (agents) may open, at url_prefix
+    agent_nav: list[tuple[str, str]] = field(default_factory=list)  # (label, path) menu items for agents
     templates_dir: Path | None = None
     settings: list[SettingDef] = field(default_factory=list)
     jobs: list[JobDef] = field(default_factory=list)

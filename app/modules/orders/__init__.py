@@ -61,6 +61,9 @@ module = Module(
         SettingDef("orders.note_done_text", "eBay note once ordered", "str", "Ordered with webapp",
                    help="The AliExpress order # is added after a colon. Lines whose note starts with either "
                         "text are never ordered again."),
+        SettingDef("orders.agent_sku_pattern", "Agent Custom SKU pattern (regex)", "str", r"AEWD\d+",
+                   help="Lines matching this go to the Agents pool (ordered by hand), never to the AliExpress API. "
+                        "Needs the Agents module."),
         SettingDef("orders.recheck_before_place", "Re-check the AliExpress link right before ordering", "bool", True),
         SettingDef("orders.default_shipping_method", "Default AliExpress shipping method", "str", "",
                    help="e.g. CAINIAO_STANDARD. Blank lets AliExpress choose. A mapping's own method wins."),

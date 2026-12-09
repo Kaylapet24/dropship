@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Agents · People{% endblock %}
+{% block content %}
+<p class="small"><a href="/agents">← Agents</a></p>
+<h1>People</h1>
+<p class="sub">Agent accounts. Turn on <b>auto-approve</b> for agents you trust: their tracking numbers are approved and sent to eBay straight away.</p>
+
+<div class="tablewrap"><table>
+  <tr><th>Agent</th><th>Approved</th><th>Fix requests</th><th>Returned / expired</th><th>Unpaid</th><th>Auto-approve</th><th>Account</th><th>Reset password</th></tr>
+  {% for u in agents %}{% set s = stats.get(u.id, {}) %}
+  <tr>
+    <td><b>{{ u.username }}</b><div class="small muted">last login {{ u.last_login_at|local }}</div></td>
+    <td>{{ s.get('approved', 0) }}</td>
+    <td>{{ s.get('fixes', 0) }}</td>
+    <td>{{ s.get('returned', 0) }} / {{ s.get('expired', 0) }}</td>
+    <td class="money">{{ s.get('unpaid', 0)|money }}</td>
+    <td><form method="post" action="/agents/people/{{ u.id }}/toggle"><input type="hidden" name="field" value="auto_approve">
+        <button class="{{ 'primary' if u.auto_approve }}">{{ 'On' if u.auto_approve else 'Off' }}</button></form></td>
+    <td><form method="post" action="/agents/people/{{ u.id }}/toggle"><input type="hidden" name="field" value="active">
+        <button {% if u.active %}onclick="return confirm('Disable {{ u.username }}? They are logged out immediately.')"{% endif %}>{{ 'Enabled' if u.active else 'Disabled' }}</button></form></td>
+    <td><form class="trk" method="post" action="/agents/people/{{ u.id }}/password">
+        <input type="text" name="password" placeholder="New password (10+)" minlength="10" required style="width:160px"><button>Set</button></form></td>
+  </tr>
+  {% else %}<tr><td colspan="8" class="muted">No agents yet.</td></tr>{% endfor %}
+</table></div>
+
+<div class="card" style="max-width:620px">
+  <h2 style="margin-top:0">Add an agent</h2>
+  <form method="post" action="/agents/people">
+  <div class="form-grid" style="grid-template-columns:150px 1fr">
+    <label>Username</label><input type="text" name="username" pattern="[A-Za-z0-9_.\-]{3,40}" required>
+    <label>Password</label><div><input type="text" name="password" minlength="10" required>
+      <div class="help">At least 10 characters. They can change it after logging in.</div></div>
+    <label>Auto-approve</label><div><input type="checkbox" name="auto_approve"> <span class="small muted">usually off for new agents</span></div>
+    <span></span><div><button class="primary">Create agent</button></div>
+  </div>
+  </form>
+</div>
+{% endblock %}

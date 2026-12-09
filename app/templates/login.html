@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · Dropship Control</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<form class="login" method="post" action="/login">
+  <h1>Dropship<span style="color:var(--accent)">Control</span></h1>
+  {% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+  {% if request.query_params.get('msg') %}<div class="flash ok">{{ request.query_params.get('msg') }}</div>{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="u">Username</label><input id="u" type="text" name="username" autocomplete="username" required autofocus>
+  <label for="p">Password</label><input id="p" type="password" name="password" autocomplete="current-password" required>
+  <button class="primary">Log in</button>
+</form>
+</body></html>

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Agents · Ledger{% endblock %}
+{% block content %}
+<p class="small"><a href="/agents">← Agents</a></p>
+<h1>Ledger</h1>
+<p class="sub">What each agent earned for approved orders. Pay them outside this app, then click <b>Mark paid</b>.</p>
+
+<div class="tablewrap"><table>
+  <tr><th>Agent</th><th>Approved orders</th><th>Unpaid</th><th>Paid so far</th><th></th></tr>
+  {% for u in agents %}{% set s = stats.get(u.id, {}) %}
+  <tr>
+    <td><a href="/agents/ledger?agent={{ u.id }}">{{ u.username }}</a></td>
+    <td>{{ s.get('approved', 0) }}</td>
+    <td class="money">{{ s.get('unpaid', 0)|money }} <span class="small muted">({{ s.get('unpaid_n', 0) }})</span></td>
+    <td>{{ s.get('paid', 0)|money }}</td>
+    <td>{% if s.get('unpaid', 0) or s.get('unpaid_n', 0) %}
+      <form method="post" action="/agents/ledger/{{ u.id }}/paid" onsubmit="return confirm('Mark {{ s.get('unpaid_n', 0) }} orders ({{ s.get('unpaid', 0)|money }}) as paid to {{ u.username }}?')">
+        <button class="primary">Mark paid</button></form>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No agents yet.</td></tr>{% endfor %}
+</table></div>
+
+<h2>Approved orders{% if agent %} · <a class="small" href="/agents/ledger">show all</a>{% endif %}</h2>
+<div class="tablewrap"><table>
+  <tr><th>Approved</th><th>Agent</th><th>eBay order</th><th>AliExpress #</th><th>Tracking</th><th>Price</th><th>Paid</th></tr>
+  {% for a in rows %}
+  <tr><td class="small">{{ a.reviewed_at|local }}<div class="muted">{{ 'auto' if a.reviewed_by == 'auto' else a.reviewed_by }}</div></td>
+      <td>{{ a.agent.username }}</td>
+      <td><a class="mono small" href="/orders/{{ a.line.order.ebay_order_id }}">{{ a.line.order.ebay_order_id }}</a></td>
+      <td class="mono small">{{ a.ali_order_id }}</td>
+      <td class="mono small">{{ a.tracking_number }}</td>
+      <td class="money">{{ a.price_cents|money }}</td>
+      <td class="small">{{ a.paid_at|local if a.paid_at else 'unpaid' }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No approved orders yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

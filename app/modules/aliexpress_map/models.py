@@ -25,6 +25,7 @@ class AliMapping(Base):
     variant_label: Mapped[str | None] = mapped_column(String(200), nullable=True)  # human note, e.g. "Black / L"
     quantity_multiplier: Mapped[int] = mapped_column(Integer, default=1)        # eBay "2-pack" -> 2
     shipping_method: Mapped[str | None] = mapped_column(String(100), nullable=True)  # e.g. CAINIAO_STANDARD
+    agent_price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)  # AEWD: fixed pay per order
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_price: Mapped[str | None] = mapped_column(String(30), nullable=True)
     last_stock: Mapped[int | None] = mapped_column(Integer, nullable=True)

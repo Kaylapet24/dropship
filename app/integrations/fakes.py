@@ -42,6 +42,13 @@ class FakeEbay:
                         "Ana Diaz"),
             _ebay_order("12-00001-00005", now - timedelta(hours=8), [("OLD-SKU-5", "Legacy listing", 1)],
                         "Kim Lee"),
+            # AEWD = ordered by hand by agents
+            _ebay_order("12-00001-00006", now - timedelta(hours=10), [("AEWD2001", "Bamboo Bath Caddy", 1)],
+                        "Rosa Vega"),
+            _ebay_order("12-00001-00007", now - timedelta(hours=11), [("AEWD2002", "Magnetic Knife Strip", 2)],
+                        "Tom Reed"),
+            _ebay_order("12-00001-00008", now - timedelta(hours=1), [("AEWD2001", "Bamboo Bath Caddy", 1)],
+                        "Uma Shah"),
         ]
 
     def iter_orders(self, since):

@@ -7,21 +7,37 @@
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+{% set user = request.state.user if request.state.user is defined else none %}
 <header class="topbar">
-  <a class="brand" href="/">Dropship<span>Control</span></a>
+  <a class="brand" href="{{ '/' if user and user.is_admin else (agent_home or '/') }}">Dropship<span>Control</span></a>
   <nav>
+  {% if user and user.is_admin %}
     <a href="/" class="{{ 'on' if request.url.path == '/' }}">Dashboard</a>
     {% for m in nav_modules %}
-      <a href="{{ m.url_prefix }}" class="{{ 'on' if request.url.path.startswith(m.url_prefix) }}">{{ m.name }}</a>
+      <a href="{{ m.url_prefix }}" class="{{ 'on' if request.url.path.startswith(m.url_prefix) and not (m.agent_nav and request.url.path in m.agent_nav|map(attribute=1)|list) }}">{{ m.name }}</a>
     {% endfor %}
     <a href="/activity" class="{{ 'on' if request.url.path.startswith('/activity') }}">Activity</a>
     <a href="/connections" class="{{ 'on' if request.url.path.startswith('/connections') }}">Connections</a>
     <a href="/settings" class="{{ 'on' if request.url.path.startswith('/settings') }}">Settings</a>
+  {% elif user %}
+    {% for m in nav_modules %}{% for label, path in m.agent_nav %}
+      <a href="{{ path }}" class="{{ 'on' if request.url.path == path }}">{{ label }}</a>
+    {% endfor %}{% endfor %}
+  {% endif %}
   </nav>
+  {% if user %}
+  <div class="who">
+    <a href="/account/password" title="Change password">{{ user.username }}</a>
+    <form method="post" action="/logout"><button class="link">Log out</button></form>
+  </div>
+  {% endif %}
 </header>
+{% if user and user.is_admin %}
 {% if cfg.mock_apis %}<div class="banner info">MOCK MODE — using fake eBay/AliExpress data. Nothing real is read or written.</div>
 {% elif cfg.dry_run %}<div class="banner warn">DRY RUN — real orders are read, but no AliExpress orders are placed and no tracking is sent to eBay. Set <code>DRY_RUN=false</code> to go live.</div>{% endif %}
 {% if cfg.admin_password in ('change-me', 'change-me-to-something-long') %}<div class="banner bad">You are using the default admin password. Set <code>ADMIN_PASSWORD</code> in .env before exposing this server.</div>{% endif %}
+{% if not cfg.secret_key %}<div class="banner warn">Set <code>SECRET_KEY</code> (a long random value) so logins stay secure even if the admin password leaks.</div>{% endif %}
+{% endif %}
 <main>
   {% if request.query_params.get('msg') %}<div class="flash ok">{{ request.query_params.get('msg') }}</div>{% endif %}
   {% if request.query_params.get('err') %}<div class="flash bad">{{ request.query_params.get('err') }}</div>{% endif %}

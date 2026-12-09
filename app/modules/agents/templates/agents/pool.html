@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Order pool{% endblock %}
+{% block content %}
+{% set user = request.state.user %}
+<div class="row">
+  <div>
+    <h1>Order pool</h1>
+    <p class="sub">Reserve an order, buy it on AliExpress, then enter the AliExpress order number within {{ '%g'|format(hours) }} hours.
+      The shipping address appears after you reserve.</p>
+  </div>
+  <div class="spacer"></div>
+  {% if user.id %}<span class="pill">You hold {{ held }} of {{ limit }}</span>
+  <a class="btn" href="/agents/mine">My orders</a>{% endif %}
+</div>
+
+<div class="tablewrap">
+<table>
+  <tr><th>eBay item</th><th>Buy this on AliExpress</th><th>Qty to order</th><th>You earn</th><th>Sold</th><th></th></tr>
+  {% for ln, m in items %}
+  <tr>
+    <td>{{ ln.title }}</td>
+    <td><a href="{{ m.product_url }}" target="_blank" rel="noopener noreferrer">Open AliExpress listing ↗</a>
+        {% if m.variant_label or m.sku_attr %}<div class="small">Variant: <b>{{ m.variant_label or m.sku_attr }}</b></div>{% endif %}</td>
+    <td><b>{{ ln.quantity * m.quantity_multiplier }}</b></td>
+    <td class="money">{{ price_for(m)|money }}</td>
+    <td class="small muted">{{ ln.order.created_at_ebay|local }}</td>
+    <td>{% if user.id %}
+      <form method="post" action="/agents/pool/{{ ln.id }}/reserve">
+        <button class="primary" {% if held >= limit %}disabled title="You already hold {{ limit }} orders"{% endif %}>Reserve</button>
+      </form>{% else %}<span class="small muted">agents reserve</span>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">No orders in the pool right now. Check back later.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

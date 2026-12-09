@@ -19,11 +19,13 @@ class Settings(BaseSettings):
     # core
     admin_username: str = "admin"
     admin_password: str = "change-me"
+    # Signs login cookies. Set a long random value in production (Render can generate one).
+    secret_key: str = ""
     # On Render, RENDER_EXTERNAL_URL (e.g. https://dropship.onrender.com) is used automatically.
     public_base_url: str = os.environ.get("RENDER_EXTERNAL_URL", "http://localhost:8000")
     database_url: str = f"sqlite:///{BASE_DIR / 'data' / 'dropship.db'}"
     timezone: str = "America/Chicago"
-    enabled_modules: str = "orders,aliexpress_map"
+    enabled_modules: str = "orders,aliexpress_map,agents"
     dry_run: bool = True
     mock_apis: bool = False
     disable_scheduler: bool = False  # used by tests

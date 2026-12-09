@@ -73,7 +73,8 @@ def _event(db, m: AliMapping, event: str, detail: str = "") -> None:
 
 def upsert_mapping(db: Session, *, custom_sku: str, link: str, sku_attr: str | None = None,
                    variant_label: str | None = None, quantity_multiplier: int = 1,
-                   shipping_method: str | None = None, notes: str | None = None) -> AliMapping:
+                   shipping_method: str | None = None, notes: str | None = None,
+                   agent_price: str | float | None = None) -> AliMapping:
     sku = normalize_sku(custom_sku)
     pid = parse_product_id(link)
     if not sku:
@@ -99,8 +100,25 @@ def upsert_mapping(db: Session, *, custom_sku: str, link: str, sku_attr: str | N
     m.quantity_multiplier = max(1, int(quantity_multiplier or 1))
     m.shipping_method = (shipping_method or "").strip() or None
     m.notes = notes
+    m.agent_price_cents = parse_money(agent_price)
     db.flush()
     return m
+
+
+def parse_money(value) -> int | None:
+    """'4.50' / '$4.5' / 4.5 -> 450 cents. Blank -> None."""
+    if value is None:
+        return None
+    txt = str(value).strip().replace("$", "").replace(",", "")
+    if not txt:
+        return None
+    try:
+        cents = round(float(txt) * 100)
+    except ValueError as e:
+        raise ValueError(f"Invalid price {value!r}") from e
+    if cents < 0:
+        raise ValueError("Price can't be negative")
+    return cents
 
 
 def check_mapping(db: Session, m: AliMapping, ali) -> ProductCheck:
@@ -169,7 +187,7 @@ def run_due_checks(db: Session, ali, pause_s: float = 0.4) -> dict:
 
 # ---------- CSV ----------
 CSV_FIELDS = ["custom_sku", "aliexpress_link", "sku_attr", "variant_label", "quantity_multiplier",
-              "shipping_method", "notes", "status", "status_reason", "last_checked_at"]
+              "shipping_method", "notes", "agent_price", "status", "status_reason", "last_checked_at"]
 
 
 def export_csv(db: Session) -> str:
@@ -178,7 +196,8 @@ def export_csv(db: Session) -> str:
     w.writerow(CSV_FIELDS)
     for m in db.scalars(select(AliMapping).order_by(AliMapping.custom_sku)):
         w.writerow([m.custom_sku, m.product_url, m.sku_attr or "", m.variant_label or "", m.quantity_multiplier,
-                    m.shipping_method or "", m.notes or "", m.status, m.status_reason or "",
+                    m.shipping_method or "", m.notes or "",
+                    f"{m.agent_price_cents / 100:.2f}" if m.agent_price_cents is not None else "", m.status, m.status_reason or "",
                     m.last_checked_at.isoformat() if m.last_checked_at else ""])
     return buf.getvalue()
 
@@ -194,7 +213,8 @@ def import_csv(db: Session, text: str) -> tuple[int, list[str]]:
                            link=row.get("aliexpress_link") or row.get("product_url") or row.get("product_id", ""),
                            sku_attr=row.get("sku_attr"), variant_label=row.get("variant_label"),
                            quantity_multiplier=int(row.get("quantity_multiplier") or 1),
-                           shipping_method=row.get("shipping_method"), notes=row.get("notes") or None)
+                           shipping_method=row.get("shipping_method"), notes=row.get("notes") or None,
+                           agent_price=row.get("agent_price"))
             n += 1
         except Exception as e:  # noqa: BLE001
             errors.append(f"Row {i}: {e}")

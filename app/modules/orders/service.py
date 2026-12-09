@@ -114,8 +114,9 @@ def evaluate_line(db: Session, line: OrderLine, now=None) -> str:
         _set(line, S.SKIPPED, "Already marked shipped on eBay")
     elif (o.payment_status or "").upper() != "PAID":
         _set(line, S.AWAITING_PAYMENT, f"eBay payment status: {o.payment_status}")
-    elif not (sku := parse_sku(line.sku, pattern)):
-        _set(line, S.INVALID_SKU, f"Custom SKU {line.sku!r} doesn't match {pattern}")
+    elif not (sku := parse_sku(line.sku, pattern) or agent_sku(db, line.sku)):
+        extra = f" or {get_setting(db, 'orders.agent_sku_pattern')}" if agents_enabled() else ""
+        _set(line, S.INVALID_SKU, f"Custom SKU {line.sku!r} doesn't match {pattern}{extra}")
     else:
         res = amap.resolve(db, sku)
         if res.mapping is None:
@@ -124,9 +125,22 @@ def evaluate_line(db: Session, line: OrderLine, now=None) -> str:
             _set(line, S.LINK_INACTIVE, res.reason)
         elif now < line.eligible_at:
             _set(line, S.HOLDING, f"Waiting until {hold:g}h after purchase")
+        elif agent_sku(db, line.sku):
+            _set(line, S.AGENT_POOL, "Waiting for an agent to reserve it")
         else:
             _set(line, S.READY, None)
     return line.status
+
+
+def agents_enabled() -> bool:
+    return "agents" in settings.module_list
+
+
+def agent_sku(db: Session, sku: str | None) -> str | None:
+    """AEWD… lines are ordered by agents by hand, never by the AliExpress API."""
+    if not agents_enabled():
+        return None
+    return parse_sku(sku, get_setting(db, "orders.agent_sku_pattern"))
 
 
 def evaluate_open_lines(db: Session) -> dict:
@@ -215,10 +229,11 @@ def recover_from_note(db: Session, line: OrderLine, note: str | None) -> bool:
         return False
     oid = line.order.ebay_order_id
     if kind == "done":
-        line.ali_order_id = line.ali_order_id or ref
-        line.placed_by, line.placed_at = line.placed_by or "ebay-note", line.placed_at or utcnow()
+        number, _, agent = (ref or "").partition(" by agent ")
+        line.ali_order_id = line.ali_order_id or number or None
+        line.placed_by, line.placed_at = line.placed_by or ("agent" if agent else "ebay-note"), line.placed_at or utcnow()
         line.ebay_note_state = "done"
-        _set(line, S.PLACED, "Already ordered (found the eBay note)")
+        _set(line, S.PLACED, "Already ordered (found the eBay note)" + (f" by agent {agent}" if agent else ""))
         log_activity(db, MOD, f"{oid}: {line.sku} already ordered according to its eBay note "
                               f"({ref or 'no order #'}), so it was not ordered again", "warn", oid)
     else:
@@ -423,7 +438,8 @@ def place_ready_lines(db: Session, ali, ebay=None, notes: dict | None = None, li
     return n
 
 
-def mark_ordered(db: Session, line: OrderLine, ebay, reference: str = "", placed_by: str = "marked") -> None:
+def mark_ordered(db: Session, line: OrderLine, ebay, reference: str = "", placed_by: str = "marked",
+                 note_ref: str | None = None, reason: str = "Marked as ordered manually") -> None:
     """You ordered this line yourself (any supplier). Records it, writes 'Ordered with webapp' on eBay,
     and moves it to 'Ordered' so tracking can be uploaded."""
     if line.status in (S.PLACED, S.SHIPPED, S.PLACING):
@@ -431,19 +447,40 @@ def mark_ordered(db: Session, line: OrderLine, ebay, reference: str = "", placed
     reference = (reference or "").strip()[:190]
     line.ali_order_id = reference or line.ali_order_id
     line.placed_by, line.placed_at, line.last_error = placed_by, utcnow(), None
-    _set(line, S.PLACED, "Marked as ordered manually")
+    _set(line, S.PLACED, reason)
     oid = line.order.ebay_order_id
     log_activity(db, MOD, f"{oid}: {line.sku or line.title} marked as ordered"
-                          + (f" ({reference})" if reference else ""), ref=oid)
+                          + (f" ({note_ref or reference})" if (note_ref or reference) else ""), ref=oid)
     if _writes_notes(db):
         line.ebay_note_state = "todo"
         try:
             own = parse_note(db, fetch_notes(db, ebay).get(note_key(line)))[2]
-            write_note(db, line, ebay, _done_text(db), reference or None, own)
+            write_note(db, line, ebay, _done_text(db), (note_ref or reference or None), own)
             line.ebay_note_state, line.ebay_note_error = "done", None
         except Exception as e:  # noqa: BLE001
             line.ebay_note_error = f"couldn't write 'ordered' note (will retry): {e}"[:300]
     db.flush()
+
+
+def claim_note(db: Session, line: OrderLine, ebay, ref: str) -> None:
+    """Write the 'Ordering…' note for a line someone is about to order by hand (agent reservation).
+    Raises ValueError if eBay already carries one of our notes for it."""
+    if not notes_enabled(db):
+        return
+    current = fetch_notes(db, ebay).get(note_key(line))
+    if classify_note(db, current):
+        raise ValueError(f"eBay note says this was already ordered or is being ordered: {current}")
+    if _writes_notes(db):
+        write_note(db, line, ebay, _pending_text(db), ref, (current or "").strip())
+        line.ebay_note_state = "pending"
+
+
+def remove_our_note(db: Session, line: OrderLine, ebay) -> None:
+    """Take our 'Ordering…'/'Ordered…' note off a line (your own note text is kept)."""
+    if _writes_notes(db) and line.ebay_note_state in ("pending", "done", "todo"):
+        own = parse_note(db, fetch_notes(db, ebay).get(note_key(line)))[2]
+        write_note(db, line, ebay, None, None, own)
+    line.ebay_note_state = None
 
 
 def clear_pending_note(db: Session, line: OrderLine, ebay) -> None:
